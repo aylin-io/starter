@@ -1,0 +1,30 @@
+name: ci
+on:
+  pull_request:
+  merge_group:
+  schedule:
+    - cron: "17 3 * * *"
+jobs:
+  look-for-tests:
+    runs-on: ubuntu-latest
+    outputs:
+      found: ${{ steps.look.outputs.found }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: look
+        run: bash ci/run-tests.sh look >> "$GITHUB_OUTPUT"
+  tests:
+    needs: look-for-tests
+    if: ${{ !cancelled() && needs.look-for-tests.outputs.found != 'no' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the pr layer
+        if: github.event_name == 'pull_request'
+        run: bash ci/run-tests.sh pr
+      - name: the queue layer
+        if: github.event_name == 'merge_group'
+        run: bash ci/run-tests.sh queue
+      - name: the nightly layer
+        if: github.event_name == 'schedule'
+        run: bash ci/run-tests.sh nightly
